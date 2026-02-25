@@ -1,0 +1,66 @@
+services:
+  # MySQL数据库
+  db:
+    image: mysql:8.0
+    container_name: enterprise_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: phpts
+      MYSQL_DATABASE: "23049"
+      TZ: Asia/Shanghai
+    ports:
+      - "33015:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - enterprise_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pphpts"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # PHP后端
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: enterprise_backend
+    restart: always
+    ports:
+      - "8215:80"
+    volumes:
+      - ./backend:/var/www/html
+      - uploads:/var/www/html/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - enterprise_network
+    environment:
+      TZ: Asia/Shanghai
+
+  # Vue前端
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: enterprise_frontend
+    restart: always
+    ports:
+      - "32015:80"
+    depends_on:
+      - backend
+    networks:
+      - enterprise_network
+    environment:
+      TZ: Asia/Shanghai
+
+volumes:
+  db_data:
+  uploads:
+
+networks:
+  enterprise_network:
+    driver: bridge
